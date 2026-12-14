@@ -83,7 +83,7 @@ runs:
     - name: Compose URL
       shell: bash
       env:
-        LATEST_VERSION: ${{ steps.latest_release.outputs.result }}
+        LATEST_VERSION: ${{ steps.latest_release.outputs.result && fromJSON(steps.latest_release.outputs.result) }}
         INPUT_URL: ${{ inputs.url }}
       run: |
         VERSION=$(printf '%s' "$LATEST_VERSION" | tr -d '\n\r')
