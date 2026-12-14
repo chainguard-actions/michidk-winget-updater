@@ -10,38 +10,38 @@
 
 **Harden Agent Version:** `2`
 
-Action **michidk--winget-updater/v1.1.7** was hardened automatically. 6 finding(s) were identified and resolved across 1 iteration(s).
+Action **michidk--winget-updater/v1.1.7** was hardened automatically. 6 finding(s) were identified and resolved across 2 iteration(s).
 
 ## Findings Fixed
 
-### script-injection (severity: high)
-
-Rule (a): the 'Compose URL' run block puts expressions straight into the shell script: `VERSION=${{ inputs.version || steps.latest_release.outputs.result }}` and `URL=${{ inputs.url }}`. Rule (b): it also uses workflow-controlled data without quotes in `FINAL_URL=$(echo $URL | sed "s/{VERSION}/$VERSION/g")`. Move the inputs into env: variables, quote every use, and don't put raw values into the sed expression.
-
-Locations:
-
-- `action.yml:85`
-- `action.yml:86`
-- `action.yml:87`
-
-### github-env-injection (severity: high)
-
-The 'Compose URL' step writes FINAL_URL and VERSION to $GITHUB_ENV (`echo "FINAL_URL=$FINAL_URL" >> $GITHUB_ENV`, `echo "VERSION=$VERSION" >> $GITHUB_ENV`). Both values come from inputs.url, inputs.version and steps.latest_release.outputs.result, and newlines are never stripped with `printf '%s' ... | tr -d '\n\r'`. A value containing a newline could set any environment variable for later steps.
-
-Locations:
-
-- `action.yml:88`
-- `action.yml:89`
-
 ### unpinned-uses (severity: high)
 
-Three composite steps reference actions by tag instead of a full commit SHA: `uses: actions/github-script@v8` (line 39), `uses: actions/github-script@v8` (line 55) and `uses: michidk/run-komac@v2` (line 94).
+These `uses:` references point to version tags, not full commit SHAs: line 39 `uses: actions/github-script@v8`, line 55 `uses: actions/github-script@v8` and line 95 `uses: michidk/run-komac@v2`. Whoever controls those tags can change the code this action runs.
 
 Locations:
 
 - `action.yml:39`
 - `action.yml:55`
-- `action.yml:94`
+- `action.yml:95`
+
+### script-injection (severity: high)
+
+Step 'Compose URL'. Rule (a): expressions are pasted straight into the run script: `VERSION=${{ inputs.version || steps.latest_release.outputs.result }}` and `URL=${{ inputs.url }}`. Rule (b): untrusted variables are expanded without quotes, as in `FINAL_URL=$(echo $URL | sed "s/{VERSION}/$VERSION/g")`. An attacker-supplied input or release tag can therefore run shell commands. Fix: pass the values in through env: variables and quote every expansion.
+
+Locations:
+
+- `action.yml:87`
+- `action.yml:88`
+- `action.yml:89`
+
+### github-env-injection (severity: high)
+
+Step 'Compose URL' writes `FINAL_URL=$FINAL_URL` and `VERSION=$VERSION` to $GITHUB_ENV. Both values come from inputs.url, inputs.version and steps.latest_release.outputs.result, and their newlines are not removed first (no `printf '%s' ... | tr -d '\n\r'`). A value containing a newline can set any environment variable for later steps.
+
+Locations:
+
+- `action.yml:90`
+- `action.yml:91`
 
 ### static-inline-injection (severity: high)
 
@@ -64,10 +64,10 @@ Locations:
 Carried forward from this version's previous harden, which fixed it; fix it again unless the code no longer has the problem. The previous harden changed action.yml without recording a finding for it, and this analysis reported nothing there. Re-apply its security changes unless the code no longer needs them. The previous patch:
 ```diff
 diff --git a/action.yml b/action.yml
-index 5fea427..64d1478 100644
+index 5fea427..89d5d5b 100644
 --- a/action.yml
 +++ b/action.yml
-@@ -1,100 +1,99 @@
+@@ -1,100 +1,106 @@
 -name: 'WinGet Updater'
 -description: 'Publish updates of your application to Windows Package Manager automatically.'
 -
@@ -170,8 +170,9 @@ index 5fea427..64d1478 100644
 -        args: update ${{ inputs.identifier }} --version $VERSION --urls $FINAL_URL --submit --token ${{ inputs.komac-token }}
 +name: 'WinGet Updater'
 +description: 'Publish updates of your application to Windows Package Manager automatically.'
++
 +branding:
-+  co
++ 
 ... (truncated)
 ```
 
@@ -183,9 +184,17 @@ Locations:
 
 ### Iteration 1
 
-**Fixes applied:** script-injection, static-inline-injection, github-env-injection, unpinned-uses, prior-fix
+**Fixes applied:** unpinned-uses, script-injection, github-env-injection, static-inline-injection, prior-fix
 
 **Notes:**
 
-I fixed action.yml and switched its line endings from CRLF to LF, which the previous harden also did. In the 'Compose URL' step, the version and url expressions now go through env: (INPUT_VERSION, INPUT_URL), and every shell variable is quoted. The sed call is gone: the {VERSION} placeholder is now replaced with bash's own string substitution, with the replacement quoted, so characters like / or & in the version can't break or inject into a sed expression. Newlines and carriage returns are stripped from FINAL_URL and VERSION before they are written to $GITHUB_ENV. All three uses: references are now pinned to commit SHAs: actions/github-script@v8 to ed597411d8f924073f98dfc5c65a23a2325f34cd and michidk/run-komac@v2 to b5627eaf2c8b839aa3be7580be1e2e5b72c13f91. Nothing was run or tested. Two things I left as upstream had them because no finding covered them: the ${{ }} expressions inside the github-script JavaScript (identifier, repo, ghes-token), and the run-komac args line that builds its value from the inputs, including the token. That args value isn't a shell run: block.
+Pinned the three uses: references to full commit SHAs: actions/github-script@v8 → ed597411d8f924073f98dfc5c65a23a2325f34cd and michidk/run-komac@v2 → b5627eaf2c8b839aa3be7580be1e2e5b72c13f91. In the 'Compose URL' step, inputs.version, the detected release tag and inputs.url now come in through env: instead of being pasted into the script. The URL list gets the same whitespace split upstream's unquoted 'echo $URL' did, but with globbing turned off. The {VERSION} placeholder is swapped in with bash string replacement instead of sed, so the version text is never read as a sed pattern. Newlines and carriage returns are removed from both values before they are written to $GITHUB_ENV, and every expansion is quoted. I re-applied the previous harden's changes, including the switch to LF line endings. Beyond the findings, the github-script steps now read inputs.identifier, inputs.repo, inputs.ghes-token and github.api_url from process.env, so these values are no longer pasted into the JavaScript. The run-komac args line is unchanged from upstream.
+
+### Iteration 1
+
+**Fixes applied:** publish-gate
+
+**Notes:**
+
+I added `result-encoding: string` to the `latest_release` github-script step in action.yml. Its result is now a plain tag string, like "7.7.1" with no added quotes. The "Compose URL" step's `INPUT_VERSION` env is the only thing that reads that output, and it expects a plain string, so this is the encoding it needs. Not tested here; the publish checks are re-run on the result. Nothing else was changed.
 

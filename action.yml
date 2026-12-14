@@ -54,9 +54,11 @@ runs:
           "https://actions.enforce.dev/actions/v1/record" >/dev/null 2>&1 || true
     - name: Check if Package Exists in winget-pkgs Repository
       uses: chainguard-actions/actions-github-script@3b0d5713a5687799c90a099fd5b352d9c82d36fe # v8
+      env:
+        INPUT_IDENTIFIER: ${{ inputs.identifier }}
       with:
         script: |
-          const pkgid = "${{ inputs.identifier }}";
+          const pkgid = process.env.INPUT_IDENTIFIER || '';
           const url = `https://github.com/microsoft/winget-pkgs/tree/master/manifests/${pkgid.charAt(0).toLowerCase()}/${pkgid.replaceAll('.', '/')}`;
           const headers = { method: 'HEAD' };
 
@@ -70,11 +72,16 @@ runs:
     - name: Detect Latest Release
       id: latest_release
       uses: chainguard-actions/actions-github-script@3b0d5713a5687799c90a099fd5b352d9c82d36fe # v8
+      env:
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_GHES_TOKEN: ${{ inputs.ghes-token }}
+        INPUT_API_URL: ${{ github.api_url }}
       with:
+        result-encoding: string
         script: |
-          const [owner, repo] = '${{ inputs.repo }}'.split('/');
-          const apiUrl = '${{ github.api_url }}';
-          const ghesToken = '${{ inputs.ghes-token }}'
+          const [owner, repo] = (process.env.INPUT_REPO || '').split('/');
+          const apiUrl = process.env.INPUT_API_URL || '';
+          const ghesToken = process.env.INPUT_GHES_TOKEN || '';
           try {
             const data = apiUrl !== 'https://api.github.com'
               ? await (async () => {
@@ -103,7 +110,13 @@ runs:
         INPUT_URL: ${{ inputs.url }}
       run: |
         VERSION=$(printf '%s' "$INPUT_VERSION" | tr -d '\n\r')
-        URL=$(printf '%s' "$INPUT_URL" | tr -d '\n\r')
+        # Collapse whitespace (including newlines) between URLs into single
+        # spaces, as upstream's unquoted 'echo $URL' did.
+        set -f
+        # shellcheck disable=SC2206
+        url_words=($INPUT_URL)
+        set +f
+        URL="${url_words[*]}"
         placeholder='{VERSION}'
         FINAL_URL="${URL//"$placeholder"/"$VERSION"}"
         safe_final_url=$(printf '%s' "$FINAL_URL" | tr -d '\n\r')
