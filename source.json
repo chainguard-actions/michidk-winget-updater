@@ -4,9 +4,8 @@
   "version": "v1.1.5",
   "commit_sha": "474c1266bf7c0c3b04215ed8bec2b7357eaecf34",
   "url": "https://github.com/michidk/winget-updater",
-  "policy_sha": "d636be7e43ef829af6e853da6b3c7566db9f72fe",
+  "policy_sha": "374911c4be584df24e6da57af2d990570ef0f859",
   "test_policy_sha": "843adf9e4b8f85d0c08b27b9d0b09dd094b54702",
   "test_agent_version": "2",
-  "harden_agent_version": "2",
-  "dependency_fingerprint": "sha256:24a34e60ad7e1873ce1a6b2438670f8e622a8b747f623217fb59509f64a632a6"
+  "harden_agent_version": "2"
 }
