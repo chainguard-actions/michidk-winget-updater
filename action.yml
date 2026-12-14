@@ -1,8 +1,10 @@
 name: 'WinGet Updater'
 description: 'Publish updates of your application to Windows Package Manager automatically.'
+
 branding:
   color: blue
   icon: upload-cloud
+
 inputs:
   komac-version:
     description: 'Which Komac version to use.'
@@ -29,6 +31,7 @@ inputs:
   ghes-token:
     description: 'GHES authorization token'
     required: false
+
 runs:
   using: "composite"
   steps:
@@ -63,6 +66,7 @@ runs:
             core.setFailed(`Package ${pkgid} does not exist in the winget-pkgs repository. Please add at least one version of the package before using this action.`);
             process.exit(1);
           }
+
     - name: Detect Latest Release
       id: latest_release
       uses: chainguard-actions/actions-github-script@3b0d5713a5687799c90a099fd5b352d9c82d36fe # v8
@@ -91,6 +95,7 @@ runs:
             core.setFailed(`Failed to get latest release for repo: ${owner}/${repo}`);
             process.exit(1);
           }
+
     - name: Compose URL
       shell: bash
       env:
@@ -99,13 +104,15 @@ runs:
       run: |
         VERSION=$(printf '%s' "$INPUT_VERSION" | tr -d '\n\r')
         URL=$(printf '%s' "$INPUT_URL" | tr -d '\n\r')
-        FINAL_URL=$(echo "$URL" | sed "s/{VERSION}/$VERSION/g")
+        placeholder='{VERSION}'
+        FINAL_URL="${URL//"$placeholder"/"$VERSION"}"
         safe_final_url=$(printf '%s' "$FINAL_URL" | tr -d '\n\r')
         safe_version=$(printf '%s' "$VERSION" | tr -d '\n\r')
         echo "FINAL_URL=$safe_final_url" >> "$GITHUB_ENV"
         echo "VERSION=$safe_version" >> "$GITHUB_ENV"
         echo "Final URL: $safe_final_url"
         echo "Version: $safe_version"
+
     - name: Run Komac
       uses: chainguard-actions/michidk-run-komac@d8cbc1bce0f6f5e871d969d5a09e1ae7f1f3420d # v2
       with:
